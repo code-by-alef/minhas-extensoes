@@ -1,1 +1,8 @@
-{"meta":{"name":"Minhas Extensoes","website":"https://github.com/code-by-alef/minhas-extensoes","signingKeyFingerprint":"6e6be06042e9a4a7c641fc5acd2144beae6dee3cba0cb6e09a0d83a20e21508c"}}
+{
+  "index_v2": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/index.pb",
+  "meta": {
+    "name": "Minhas Extensoes",
+    "website": "https://github.com/code-by-alef/minhas-extensoes",
+    "signingKeyFingerprint": "6e6be06042e9a4a7c641fc5acd2144beae6dee3cba0cb6e09a0d83a20e21508c"
+  }
+}

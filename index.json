@@ -5,14 +5,15 @@
   "contact": {
     "website": "https://github.com/code-by-alef/minhas-extensoes"
   },
+  "iconUrl": "https://github.com/code-by-alef.png",
   "extensionList": {
     "extensions": [
       {
         "name": "Hiperdex",
         "packageName": "eu.kanade.tachiyomi.extension.en.hiperdex",
         "resources": {
-          "apkUrl": "https://raw.githubusercontent.com/code-by-alef/minhas-extensoes/repo/apk/tachiyomi-en.hiperdex-v1.6.92.apk",
-          "iconUrl": "https://raw.githubusercontent.com/code-by-alef/minhas-extensoes/repo/icon/eu.kanade.tachiyomi.extension.en.hiperdex.png"
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.hiperdex-v1.6.92.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.hiperdex.png"
         },
         "extensionLib": "1.6",
         "versionCode": "106092",
