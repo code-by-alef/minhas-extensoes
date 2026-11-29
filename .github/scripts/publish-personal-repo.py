@@ -12,8 +12,7 @@ APPLICATION_ICON_320_REGEX = re.compile(
     r"^application-icon-320:'([^']+)'", re.MULTILINE
 )
 CERTIFICATE_SHA256_REGEX = re.compile(
-    r"^[ \t]*Signer #1 certificate SHA-256 digest:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
-    re.MULTILINE,
+    r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})",
 )
 LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
 MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
