@@ -130,6 +130,12 @@ jobs:
             cd repo
             python -m pip install --user --upgrade protobuf
             python ../.github/scripts/publish-personal-repo.py "$DELETE" "$MODULES"
+            for file in repo.json index.json index.min.json index.pb; do
+              if [ ! -s "$file" ]; then
+                echo "::error::Missing or empty repository file: $file"
+                exit 1
+              fi
+            done
           )
 
           git -C repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"

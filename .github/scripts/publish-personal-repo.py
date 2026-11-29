@@ -22,7 +22,9 @@ LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
 MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
 
 REPOSITORY_WEBSITE = "https://github.com/code-by-alef/minhas-extensoes"
-REPO_RAW_BASE_URL = "https://raw.githubusercontent.com/code-by-alef/minhas-extensoes/repo"
+REPO_RAW_BASE_URL = "https://github.com/code-by-alef/minhas-extensoes/raw/repo"
+INDEX_V2_URL = f"{REPO_RAW_BASE_URL}/index.pb"
+REPOSITORY_ICON_URL = "https://github.com/code-by-alef.png"
 SOURCE_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = Path.cwd()
 REPO_APK_DIR = REPO_DIR / "apk"
@@ -240,6 +242,7 @@ def main() -> None:
         badgeLabel="ME",
         signingKey=signing_key_fingerprint,
         contact=index_pb2.Contact(website=REPOSITORY_WEBSITE),
+        iconUrl=REPOSITORY_ICON_URL,
         extensionList=index_pb2.ExtensionList(extensions=all_extensions_v2),
     )
 
@@ -256,6 +259,7 @@ def main() -> None:
         file.write(gzip.compress(index.SerializeToString(deterministic=True), mtime=0))
 
     repo_metadata = {
+        "index_v2": INDEX_V2_URL,
         "meta": {
             "name": "Minhas Extensoes",
             "website": REPOSITORY_WEBSITE,
@@ -263,7 +267,8 @@ def main() -> None:
         }
     }
     with (REPO_DIR / "repo.json").open("w", encoding="utf-8") as file:
-        json.dump(repo_metadata, file, ensure_ascii=False, separators=(",", ":"))
+        json.dump(repo_metadata, file, ensure_ascii=False, indent=2)
+        file.write("\n")
 
     print(f"Published {len(new_extensions)} extensions; index has {len(all_extensions)}")
     print(f"Signing key SHA-256: {signing_key_fingerprint}")
