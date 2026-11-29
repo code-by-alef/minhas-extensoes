@@ -5,34 +5,22 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      modules:
-        description: "Optional modules to rebuild, for example: :src:en:hiperdex :src:pt:sakuramangas"
-        required: false
-        type: string
 
 permissions:
-  actions: read
   contents: write
 
 concurrency:
   group: personal-extension-repo
   cancel-in-progress: false
 
-env:
-  CI_CHUNK_SIZE: 80
-  IS_PR_CHECK: false
-
 jobs:
   build-and-publish:
-    name: Build and publish changed extensions
+    name: Build and publish listed extensions
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -45,63 +33,55 @@ jobs:
         with:
           cache-read-only: false
 
-      - id: changes
-        name: Find extensions to build
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
-          REQUESTED_MODULES: ${{ inputs.modules }}
+      - id: extensions
+        name: Read personal extension list
         run: |
           set -euo pipefail
-          EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
-          BASE_SHA=""
-
-          if [ -z "$REQUESTED_MODULES" ]; then
-            BASE_SHA=$(python ./.github/scripts/find-base-sha.py build-personal-repo.yml)
-            if [ "$BASE_SHA" = "$EMPTY_TREE" ]; then
-              # A new personal fork must not rebuild every inherited extension.
-              if [ -n "$EVENT_BEFORE" ] && git cat-file -e "$EVENT_BEFORE^{commit}" 2>/dev/null; then
-                BASE_SHA=$EVENT_BEFORE
-              else
-                BASE_SHA=$(git rev-parse HEAD^)
-              fi
-            fi
-            echo "Building changes since $BASE_SHA"
-          fi
-
           python - <<'PY'
           import json
           import os
           import re
-          import runpy
           from pathlib import Path
 
-          script = runpy.run_path(".github/scripts/generate-build-matrices.py")
-          requested = os.environ["REQUESTED_MODULES"].split()
+          modules = []
+          deleted = []
+          seen = set()
 
-          if requested:
-              modules = sorted(set(requested))
-              deleted = []
-              for module in modules:
-                  match = re.fullmatch(r":src:(\w+):(\w+)", module)
-                  if match is None:
-                      raise ValueError(f"Invalid module: {module}")
-                  lang, extension = match.groups()
-                  if not Path("src", lang, extension, "build.gradle.kts").is_file():
-                      raise FileNotFoundError(f"Extension does not exist: {module}")
-                  deleted.append(script["resolve_module_suffix"]("", lang, extension))
-          else:
-              modules, deleted, _, _ = script["get_module_list"](os.environ["BASE_SHA"])
+          for raw_line in Path("personal-extensions.txt").read_text(encoding="utf-8").splitlines():
+              line = raw_line.split("#", 1)[0].strip().rstrip("/")
+              if not line:
+                  continue
+              if line in seen:
+                  raise ValueError(f"Duplicate extension: {line}")
 
-          print(f"Modules: {modules}")
-          print(f"Replace or remove: {deleted}")
+              match = re.fullmatch(r"src/(\w+)/(\w+)", line)
+              if match is None:
+                  raise ValueError(f"Invalid extension path: {line}")
+
+              build_file = Path(line, "build.gradle.kts")
+              if not build_file.is_file():
+                  raise FileNotFoundError(f"Extension does not exist: {line}")
+
+              seen.add(line)
+              lang, extension = match.groups()
+              modules.append(f":src:{lang}:{extension}")
+
+              package_override = re.search(
+                  r"""pkgName\s*=\s*["']([^"']+)["']""",
+                  build_file.read_text(encoding="utf-8"),
+              )
+              deleted.append(package_override.group(1) if package_override else f"{lang}.{extension}")
+
+          if not modules:
+              raise ValueError("personal-extensions.txt does not list any extensions")
+
+          print(f"Modules from personal-extensions.txt: {modules}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"modules={' '.join(modules)}\n")
               output.write(f"delete={json.dumps(deleted, separators=(',', ':'))}\n")
           PY
 
       - name: Prepare signing key
-        if: steps.changes.outputs.modules != ''
         env:
           ALIAS: ${{ secrets.ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -117,13 +97,12 @@ jobs:
           done
           printf '%s' "$SIGNING_KEY" | base64 --decode > signingkey.jks
 
-      - name: Build and sign changed extensions
-        if: steps.changes.outputs.modules != ''
+      - name: Build and sign listed extensions
         env:
           ALIAS: ${{ secrets.ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-          MODULES: ${{ steps.changes.outputs.modules }}
+          MODULES: ${{ steps.extensions.outputs.modules }}
         run: |
           set -euo pipefail
           TASKS=()
@@ -133,10 +112,9 @@ jobs:
           ./gradlew "${TASKS[@]}"
 
       - name: Publish APKs, icons and index.min.json
-        if: steps.changes.outputs.delete != '[]'
         env:
-          DELETE: ${{ steps.changes.outputs.delete }}
-          MODULES: ${{ steps.changes.outputs.modules }}
+          DELETE: ${{ steps.extensions.outputs.delete }}
+          MODULES: ${{ steps.extensions.outputs.modules }}
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin repo >/dev/null 2>&1; then
@@ -156,7 +134,7 @@ jobs:
           git -C repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C repo config user.name "github-actions[bot]"
           git -C repo add --all
-          if git -C repo diff --cached --quiet; then
+          if [ -z "$(git -C repo status --porcelain)" ]; then
             echo "No repository changes to publish"
           else
             git -C repo commit -m "Update personal extensions repo"
