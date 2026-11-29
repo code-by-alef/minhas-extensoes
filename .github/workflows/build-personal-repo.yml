@@ -111,7 +111,7 @@ jobs:
           done
           ./gradlew "${TASKS[@]}"
 
-      - name: Publish APKs, icons and repository JSON files
+      - name: Publish APKs, icons and repository files
         env:
           DELETE: ${{ steps.extensions.outputs.delete }}
           MODULES: ${{ steps.extensions.outputs.modules }}
@@ -128,6 +128,7 @@ jobs:
 
           (
             cd repo
+            python -m pip install --user --upgrade protobuf
             python ../.github/scripts/publish-personal-repo.py "$DELETE" "$MODULES"
           )
 
@@ -139,7 +140,7 @@ jobs:
           else
             git -C repo commit -m "Update personal extensions repo"
             git -C repo push origin HEAD:repo
-            for file in repo.json index.json index.min.json; do
+            for file in repo.json index.json index.min.json index.pb; do
               curl -fsSL "https://purge.jsdelivr.net/gh/$GITHUB_REPOSITORY@repo/$file" || true
             done
           fi

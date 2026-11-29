@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import re
@@ -8,6 +9,9 @@ from functools import cache
 from pathlib import Path
 from zipfile import ZipFile
 
+import index_pb2
+from google.protobuf import json_format
+
 APPLICATION_ICON_320_REGEX = re.compile(
     r"^application-icon-320:'([^']+)'", re.MULTILINE
 )
@@ -17,6 +21,8 @@ CERTIFICATE_SHA256_REGEX = re.compile(
 LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
 MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
 
+REPOSITORY_WEBSITE = "https://github.com/code-by-alef/minhas-extensoes"
+REPO_RAW_BASE_URL = "https://raw.githubusercontent.com/code-by-alef/minhas-extensoes/repo"
 SOURCE_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = Path.cwd()
 REPO_APK_DIR = REPO_DIR / "apk"
@@ -105,6 +111,7 @@ def main() -> None:
             icon.unlink()
 
     new_extensions = []
+    new_extensions_v2 = []
     signing_key_fingerprint = None
     for module in modules:
         match = MODULE_REGEX.fullmatch(module)
@@ -145,6 +152,30 @@ def main() -> None:
             shutil.copyfileobj(source, destination)
 
         sources = info["sources"]
+        new_extensions_v2.append(
+            index_pb2.Extension(
+                name=info["name"],
+                packageName=package_name,
+                resources=index_pb2.Resources(
+                    apkUrl=f"{REPO_RAW_BASE_URL}/apk/{apk_name}",
+                    iconUrl=f"{REPO_RAW_BASE_URL}/icon/{package_name}.png",
+                ),
+                extensionLib=info["extensionLib"],
+                versionCode=info["versionCode"],
+                versionName=info["versionName"],
+                contentWarning=info["contentWarning"],
+                sources=[
+                    index_pb2.Source(
+                        id=int(source["id"]),
+                        name=source["name"],
+                        language=source["lang"],
+                        homeUrl=source["baseUrl"],
+                        mirrorUrls=source.get("mirrorUrls", []),
+                    )
+                    for source in sources
+                ],
+            )
+        )
         new_extensions.append(
             {
                 "name": f"Tachiyomi: {info['name']}",
@@ -189,14 +220,45 @@ def main() -> None:
     with index_file.open("w", encoding="utf-8") as file:
         json.dump(all_extensions, file, ensure_ascii=False, separators=(",", ":"))
 
+    index_pb_file = REPO_DIR / "index.pb"
+    remote_proto = index_pb2.Index()
+    if index_pb_file.exists():
+        remote_proto.ParseFromString(gzip.decompress(index_pb_file.read_bytes()))
+
+    all_extensions_v2 = [
+        extension
+        for extension in remote_proto.extensionList.extensions
+        if not any(
+            extension.packageName.endswith(f".{module}") for module in to_delete
+        )
+    ]
+    all_extensions_v2.extend(new_extensions_v2)
+    all_extensions_v2.sort(key=lambda extension: extension.packageName)
+
+    index = index_pb2.Index(
+        name="Minhas Extensoes",
+        badgeLabel="ME",
+        signingKey=signing_key_fingerprint,
+        contact=index_pb2.Contact(website=REPOSITORY_WEBSITE),
+        extensionList=index_pb2.ExtensionList(extensions=all_extensions_v2),
+    )
+
     with (REPO_DIR / "index.json").open("w", encoding="utf-8") as file:
-        json.dump(all_extensions, file, ensure_ascii=False, indent=2)
-        file.write("\n")
+        file.write(
+            json_format.MessageToJson(
+                index,
+                always_print_fields_with_no_presence=False,
+                preserving_proto_field_name=True,
+            )
+        )
+
+    with index_pb_file.open("wb") as file:
+        file.write(gzip.compress(index.SerializeToString(deterministic=True), mtime=0))
 
     repo_metadata = {
         "meta": {
             "name": "Minhas Extensoes",
-            "website": "https://github.com/code-by-alef/minhas-extensoes",
+            "website": REPOSITORY_WEBSITE,
             "signingKeyFingerprint": signing_key_fingerprint,
         }
     }
