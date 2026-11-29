@@ -29,6 +29,7 @@ SOURCE_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = Path.cwd()
 REPO_APK_DIR = REPO_DIR / "apk"
 REPO_ICON_DIR = REPO_DIR / "icon"
+REPO_JAR_DIR = REPO_DIR / "jar"
 
 
 @cache
@@ -102,11 +103,15 @@ def main() -> None:
 
     REPO_APK_DIR.mkdir(parents=True, exist_ok=True)
     REPO_ICON_DIR.mkdir(parents=True, exist_ok=True)
+    REPO_JAR_DIR.mkdir(parents=True, exist_ok=True)
 
     for module in to_delete:
         for apk in REPO_APK_DIR.glob(f"tachiyomi-{module}-v*.apk"):
             print(f"Removing {apk.name}")
             apk.unlink()
+        for jar in REPO_JAR_DIR.glob(f"tachiyomi-{module}-v*.jar"):
+            print(f"Removing {jar.name}")
+            jar.unlink()
         icon = REPO_ICON_DIR / f"eu.kanade.tachiyomi.extension.{module}.png"
         if icon.exists():
             print(f"Removing {icon.name}")
@@ -129,6 +134,9 @@ def main() -> None:
         apk = next((build_dir / "outputs/apk/release").glob("*.apk"), None)
         if apk is None:
             raise FileNotFoundError(f"{package_name}: release APK not found")
+        jar = next((build_dir / "outputs/jar/release").glob("*.jar"), None)
+        if jar is None:
+            raise FileNotFoundError(f"{package_name}: release JAR not found")
 
         fingerprint = get_certificate_sha256(apk)
         if signing_key_fingerprint is None:
@@ -138,6 +146,8 @@ def main() -> None:
 
         apk_name = apk.name.replace("-release.apk", ".apk")
         shutil.copy2(apk, REPO_APK_DIR / apk_name)
+        jar_name = jar.name.replace("-release.jar", ".jar")
+        shutil.copy2(jar, REPO_JAR_DIR / jar_name)
 
         badging = subprocess.check_output(
             [aapt(), "dump", "--include-meta-data", "badging", apk],
@@ -161,6 +171,7 @@ def main() -> None:
                 resources=index_pb2.Resources(
                     apkUrl=f"{REPO_RAW_BASE_URL}/apk/{apk_name}",
                     iconUrl=f"{REPO_RAW_BASE_URL}/icon/{package_name}.png",
+                    jarUrl=f"{REPO_RAW_BASE_URL}/jar/{jar_name}",
                 ),
                 extensionLib=info["extensionLib"],
                 versionCode=info["versionCode"],
