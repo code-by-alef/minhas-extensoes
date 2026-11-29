@@ -13,7 +13,8 @@
         "packageName": "eu.kanade.tachiyomi.extension.en.hiperdex",
         "resources": {
           "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.hiperdex-v1.6.92.apk",
-          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.hiperdex.png"
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.hiperdex.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-en.hiperdex-v1.6.92.jar"
         },
         "extensionLib": "1.6",
         "versionCode": "106092",
