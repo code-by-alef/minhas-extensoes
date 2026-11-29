@@ -11,6 +11,10 @@ from zipfile import ZipFile
 APPLICATION_ICON_320_REGEX = re.compile(
     r"^application-icon-320:'([^']+)'", re.MULTILINE
 )
+CERTIFICATE_SHA256_REGEX = re.compile(
+    r"^Signer #1 certificate SHA-256 digest:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
+    re.MULTILINE,
+)
 LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
 MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
 
@@ -21,14 +25,33 @@ REPO_ICON_DIR = REPO_DIR / "icon"
 
 
 @cache
-def aapt() -> Path:
+def android_build_tool(executable: str) -> Path:
     build_tools_dir = Path(os.environ["ANDROID_HOME"]) / "build-tools"
     build_tools = max(
         build_tools_dir.iterdir(),
         key=lambda path: [int(part) for part in re.findall(r"\d+", path.name)],
     )
-    executable = "aapt.exe" if os.name == "nt" else "aapt"
     return build_tools / executable
+
+
+def aapt() -> Path:
+    return android_build_tool("aapt.exe" if os.name == "nt" else "aapt")
+
+
+def apksigner() -> Path:
+    return android_build_tool("apksigner.bat" if os.name == "nt" else "apksigner")
+
+
+def get_certificate_sha256(apk: Path) -> str:
+    output = subprocess.check_output(
+        [apksigner(), "verify", "--print-certs", apk],
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    match = CERTIFICATE_SHA256_REGEX.search(output)
+    if match is None:
+        raise ValueError(f"{apk.name}: APK signing certificate not found")
+    return match.group(1).lower()
 
 
 def get_legacy_lang(apk_name: str, sources: list[dict]) -> str:
@@ -61,6 +84,7 @@ def main() -> None:
             icon.unlink()
 
     new_extensions = []
+    signing_key_fingerprint = None
     for module in modules:
         match = MODULE_REGEX.fullmatch(module)
         if match is None:
@@ -75,6 +99,12 @@ def main() -> None:
         apk = next((build_dir / "outputs/apk/release").glob("*.apk"), None)
         if apk is None:
             raise FileNotFoundError(f"{package_name}: release APK not found")
+
+        fingerprint = get_certificate_sha256(apk)
+        if signing_key_fingerprint is None:
+            signing_key_fingerprint = fingerprint
+        elif fingerprint != signing_key_fingerprint:
+            raise ValueError(f"{package_name}: APK uses a different signing certificate")
 
         apk_name = apk.name.replace("-release.apk", ".apk")
         shutil.copy2(apk, REPO_APK_DIR / apk_name)
@@ -115,6 +145,9 @@ def main() -> None:
             }
         )
 
+    if signing_key_fingerprint is None:
+        raise ValueError("No signed APKs found")
+
     index_file = REPO_DIR / "index.min.json"
     if index_file.exists():
         with index_file.open(encoding="utf-8") as file:
@@ -135,7 +168,22 @@ def main() -> None:
     with index_file.open("w", encoding="utf-8") as file:
         json.dump(all_extensions, file, ensure_ascii=False, separators=(",", ":"))
 
+    with (REPO_DIR / "index.json").open("w", encoding="utf-8") as file:
+        json.dump(all_extensions, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+
+    repo_metadata = {
+        "meta": {
+            "name": "Minhas Extensoes",
+            "website": "https://github.com/code-by-alef/minhas-extensoes",
+            "signingKeyFingerprint": signing_key_fingerprint,
+        }
+    }
+    with (REPO_DIR / "repo.json").open("w", encoding="utf-8") as file:
+        json.dump(repo_metadata, file, ensure_ascii=False, separators=(",", ":"))
+
     print(f"Published {len(new_extensions)} extensions; index has {len(all_extensions)}")
+    print(f"Signing key SHA-256: {signing_key_fingerprint}")
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ jobs:
           done
           ./gradlew "${TASKS[@]}"
 
-      - name: Publish APKs, icons and index.min.json
+      - name: Publish APKs, icons and repository JSON files
         env:
           DELETE: ${{ steps.extensions.outputs.delete }}
           MODULES: ${{ steps.extensions.outputs.modules }}
@@ -139,7 +139,9 @@ jobs:
           else
             git -C repo commit -m "Update personal extensions repo"
             git -C repo push origin HEAD:repo
-            curl -fsSL "https://purge.jsdelivr.net/gh/$GITHUB_REPOSITORY@repo/index.min.json" || true
+            for file in repo.json index.json index.min.json; do
+              curl -fsSL "https://purge.jsdelivr.net/gh/$GITHUB_REPOSITORY@repo/$file" || true
+            done
           fi
 
       - name: Clean up signing key
