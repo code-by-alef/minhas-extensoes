@@ -12,7 +12,7 @@ APPLICATION_ICON_320_REGEX = re.compile(
     r"^application-icon-320:'([^']+)'", re.MULTILINE
 )
 CERTIFICATE_SHA256_REGEX = re.compile(
-    r"^Signer #1 certificate SHA-256 digest:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
+    r"^[ \t]*Signer #1 certificate SHA-256 digest:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
     re.MULTILINE,
 )
 LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
@@ -26,12 +26,26 @@ REPO_ICON_DIR = REPO_DIR / "icon"
 
 @cache
 def android_build_tool(executable: str) -> Path:
-    build_tools_dir = Path(os.environ["ANDROID_HOME"]) / "build-tools"
-    build_tools = max(
-        build_tools_dir.iterdir(),
-        key=lambda path: [int(part) for part in re.findall(r"\d+", path.name)],
+    for variable in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        sdk_root = os.getenv(variable)
+        if not sdk_root:
+            continue
+        candidates = list((Path(sdk_root) / "build-tools").glob(f"*/{executable}"))
+        if candidates:
+            return max(
+                candidates,
+                key=lambda path: [
+                    int(part) for part in re.findall(r"\d+", path.parent.name)
+                ],
+            )
+
+    executable_on_path = shutil.which(executable)
+    if executable_on_path:
+        return Path(executable_on_path)
+
+    raise FileNotFoundError(
+        f"{executable} not found in ANDROID_HOME, ANDROID_SDK_ROOT, or PATH"
     )
-    return build_tools / executable
 
 
 def aapt() -> Path:
@@ -43,14 +57,22 @@ def apksigner() -> Path:
 
 
 def get_certificate_sha256(apk: Path) -> str:
-    output = subprocess.check_output(
-        [apksigner(), "verify", "--print-certs", apk],
-        stderr=subprocess.STDOUT,
+    result = subprocess.run(
+        [str(apksigner()), "verify", "--print-certs", str(apk)],
+        capture_output=True,
         text=True,
+        check=False,
     )
+    output = result.stdout + result.stderr
+    if result.returncode != 0:
+        raise ValueError(f"apksigner failed for {apk.name}:\n{output.strip()}")
+
     match = CERTIFICATE_SHA256_REGEX.search(output)
     if match is None:
-        raise ValueError(f"{apk.name}: APK signing certificate not found")
+        raise ValueError(
+            f"{apk.name}: APK signing certificate not found in apksigner output:\n"
+            f"{output.strip()}"
+        )
     return match.group(1).lower()
 
 
