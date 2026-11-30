@@ -15,6 +15,9 @@ from google.protobuf import json_format
 APPLICATION_ICON_320_REGEX = re.compile(
     r"^application-icon-320:'([^']+)'", re.MULTILINE
 )
+APPLICATION_ICON_640_REGEX = re.compile(
+    r"^application-icon-640:'([^']+)'", re.MULTILINE
+)
 CERTIFICATE_SHA256_REGEX = re.compile(
     r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})",
 )
@@ -24,7 +27,11 @@ MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
 REPOSITORY_WEBSITE = "https://github.com/code-by-alef/minhas-extensoes"
 REPO_RAW_BASE_URL = "https://github.com/code-by-alef/minhas-extensoes/raw/repo"
 INDEX_V2_URL = f"{REPO_RAW_BASE_URL}/index.pb"
-REPOSITORY_ICON_URL = "https://github.com/code-by-alef.png"
+REPOSITORY_ICON_FILE = "android-chrome-192x192.png"
+REPOSITORY_ICON_URL = (
+    "https://raw.githubusercontent.com/code-by-alef/minhas-extensoes/repo/"
+    f"{REPOSITORY_ICON_FILE}"
+)
 SOURCE_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = Path.cwd()
 REPO_APK_DIR = REPO_DIR / "apk"
@@ -120,6 +127,7 @@ def main() -> None:
     new_extensions = []
     new_extensions_v2 = []
     signing_key_fingerprint = None
+    repository_icon_written = False
     for module in modules:
         match = MODULE_REGEX.fullmatch(module)
         if match is None:
@@ -162,6 +170,18 @@ def main() -> None:
             (REPO_ICON_DIR / f"{package_name}.png").open("wb") as destination,
         ):
             shutil.copyfileobj(source, destination)
+
+        if not repository_icon_written:
+            repository_icon_match = APPLICATION_ICON_640_REGEX.search(badging)
+            if repository_icon_match is None:
+                raise ValueError(f"{package_name}: 640 dpi repository icon not found")
+            with (
+                ZipFile(apk) as archive,
+                archive.open(repository_icon_match.group(1)) as source,
+                (REPO_DIR / REPOSITORY_ICON_FILE).open("wb") as destination,
+            ):
+                shutil.copyfileobj(source, destination)
+            repository_icon_written = True
 
         sources = info["sources"]
         new_extensions_v2.append(

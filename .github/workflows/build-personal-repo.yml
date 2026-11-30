@@ -130,7 +130,7 @@ jobs:
             cd repo
             python -m pip install --user --upgrade protobuf
             python ../.github/scripts/publish-personal-repo.py "$DELETE" "$MODULES"
-            for file in repo.json index.json index.min.json index.pb; do
+            for file in repo.json index.json index.min.json index.pb android-chrome-192x192.png; do
               if [ ! -s "$file" ]; then
                 echo "::error::Missing or empty repository file: $file"
                 exit 1
@@ -146,7 +146,7 @@ jobs:
           else
             git -C repo commit -m "Update personal extensions repo"
             git -C repo push origin HEAD:repo
-            for file in repo.json index.json index.min.json index.pb; do
+            for file in repo.json index.json index.min.json index.pb android-chrome-192x192.png; do
               curl -fsSL "https://purge.jsdelivr.net/gh/$GITHUB_REPOSITORY@repo/$file" || true
             done
           fi
