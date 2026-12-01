@@ -4,3 +4,4 @@ src/ja/rawkuma
 src/es/leercapitulo
 src/es/mangacrab
 src/es/manhwaweb
+src/en/mgreadio
