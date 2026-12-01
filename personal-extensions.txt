@@ -1,1 +1,5 @@
 src/en/hiperdex
+src/pt/sakuramangas
+src/ja/rawkuma
+src/es/leercapitulo
+src/es/mangacrab
