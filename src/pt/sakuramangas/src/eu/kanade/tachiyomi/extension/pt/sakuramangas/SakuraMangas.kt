@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.TURNSTILE_AREA
@@ -16,6 +17,8 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDateTime
+import okhttp3.FormBody
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -29,16 +32,26 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class SakuraMangas : KeiSource() {
 
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
+        set("X-Requested-With", "XMLHttpRequest")
+        set("Accept", "application/json, text/javascript, */*; q=0.01")
+        set("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
+    }
+
     override suspend fun getPopularManga(page: Int): MangasPage {
         if (page != 1) return MangasPage(emptyList(), false)
-        val result = client.get("$baseUrl/dist/sakura/models/home/__.home_maislidos.php", Fetch.XHR)
+        val result = client.get("$baseUrl/dist/sakura/models/home/__.home_maislidos.php", Fetch.XHR.from("$baseUrl/"))
             .parseAs<PopularResponse>()
         return MangasPage(result.data.map { it.toSManga() }, false)
     }
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
         if (page != 1) return MangasPage(emptyList(), false)
-        val result = client.get("$baseUrl/dist/sakura/models/home/__.home_ultimo.php", Fetch.XHR)
+        val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
+        val csrfHome = document.selectFirst("meta[name=csrf-token]")?.attr("content").orEmpty()
+        require(csrfHome.isNotBlank()) { "CSRF da página inicial não encontrado" }
+        val body = FormBody.Builder().add("csrf_home", csrfHome).build()
+        val result = client.post("$baseUrl/dist/sakura/models/home/__.home_ultimo.php", Fetch.XHR.from("$baseUrl/"), body)
             .parseAs<List<LatestMangaDto>>()
         return MangasPage(result.map { it.toSManga() }, false)
     }
@@ -51,7 +64,7 @@ abstract class SakuraMangas : KeiSource() {
         val mangas = document.select("a.card-img-wrapper").map { element ->
             SManga.create().apply {
                 title = element.attr("title").ifBlank { element.selectFirst(".card-title-overlay")!!.text() }
-                setUrlWithoutDomain(element.absUrl("href"))
+                url = relativeUrl(element.absUrl("href"))
                 thumbnail_url = element.selectFirst("img")?.absUrl("src")
             }
         }
@@ -81,19 +94,17 @@ abstract class SakuraMangas : KeiSource() {
         val browser = runBrowser(getMangaUrl(manga), DETAILS_SCRIPT)
         val document = browser.html!!.asJsoup(getMangaUrl(manga))
         val details = document.toSManga(manga)
-        val chapterList = document.select(".chapter-list .capitulo-item").map { element ->
+        val chapterList = document.select(".chapter-item.parent").map { element ->
             SChapter.create().apply {
-                setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                val number = element.selectFirst(".num-capitulo")!!
+                url = relativeUrl(element.attr("data-url").ifBlank { element.selectFirst("a")!!.absUrl("href") })
+                val titleElement = element.selectFirst("a.title-text")!!
                 name = buildString {
-                    append(number.text())
-                    element.selectFirst(".cap-titulo")?.text()?.takeIf(String::isNotBlank)?.let { append(" - $it") }
+                    append(titleElement.text())
+                    element.selectFirst(".subtitle-text")?.text()?.takeIf(String::isNotBlank)?.let { append(" - $it") }
                 }
-                chapter_number = number.attr("data-chapter").toFloatOrNull()
-                    ?: number.text().replace(",", ".").filter { it.isDigit() || it == '.' }.toFloatOrNull()
-                    ?: 0F
-                date_upload = element.selectFirst(".cap-data")?.text()?.let(::parseChapterDate) ?: 0L
-                scanlator = element.selectFirst(".scan-nome")?.text()
+                chapter_number = CHAPTER_NUMBER_REGEX.find(titleElement.text())?.groupValues?.get(1)?.replace(",", ".")?.toFloatOrNull() ?: 0F
+                date_upload = element.selectFirst(".meta-info span")?.text()?.let(::parseChapterDate) ?: 0L
+                scanlator = element.selectFirst(".contributor-text")?.text()
             }
         }
         return SMangaUpdate(details, chapterList)
@@ -101,18 +112,21 @@ abstract class SakuraMangas : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val browser = runBrowser(getChapterUrl(chapter), READER_SCRIPT)
-        return browser.urls.mapIndexed { index, url -> Page(index, imageUrl = absolutize(url)) }
+        return browser.urls.mapIndexed { index, url ->
+            val imageUrl = absolutize(url)
+            Page(index, url = imageUrl, imageUrl = imageUrl)
+        }
     }
 
     private fun PopularMangaDto.toSManga() = SManga.create().apply {
         title = titulo
-        setUrlWithoutDomain(url)
+        url = relativeUrl(this@toSManga.url)
         thumbnail_url = absolutize(thumb)
     }
 
     private fun LatestMangaDto.toSManga() = SManga.create().apply {
         title = titulo
-        setUrlWithoutDomain(url)
+        url = relativeUrl(this@toSManga.url)
         thumbnail_url = absolutize(thumb)
     }
 
@@ -122,10 +136,10 @@ abstract class SakuraMangas : KeiSource() {
             ?: selectFirst(".h1-titulo-mobile")?.text().takeUnless { it.isNullOrBlank() }
             ?: manga.title
         thumbnail_url = selectFirst("img.capa")?.absUrl("src") ?: manga.thumbnail_url
-        author = selectFirst(".autor-nome, .manga-autor, .autor")?.text()
-        genre = select(".genero-badge").joinToString { it.text() }.ifBlank { null }
-        description = selectFirst(".p-sinopse, .sinopse, #sinopse")?.text()
-        val siteStatus = selectFirst(".manga-status, .status")?.text()?.lowercase().orEmpty()
+        author = selectFirst(".autor")?.text()
+        genre = select(".generos a").joinToString { it.text() }.ifBlank { null }
+        description = selectFirst(".sinopse")?.text()
+        val siteStatus = selectFirst("#status")?.text()?.lowercase().orEmpty()
         status = when {
             "concluído" in siteStatus || "completo" in siteStatus || "finalizado" in siteStatus -> SManga.COMPLETED
             "andamento" in siteStatus || "ativo" in siteStatus || "lançamento" in siteStatus -> SManga.ONGOING
@@ -138,6 +152,12 @@ abstract class SakuraMangas : KeiSource() {
     private fun absolutize(url: String): String = when {
         url.startsWith("http://") || url.startsWith("https://") -> url
         else -> "$baseUrl/${url.trimStart('/')}"
+    }
+
+    private fun relativeUrl(url: String): String {
+        if (url.isBlank()) throw IOException("URL vazia encontrada no HTML da Sakura Mangás")
+        return baseUrl.toHttpUrl().resolve(url)?.encodedPath
+            ?: throw IOException("URL inválida encontrada no HTML da Sakura Mangás: $url")
     }
 
     private fun parseChapterDate(text: String): Long {
@@ -160,13 +180,14 @@ abstract class SakuraMangas : KeiSource() {
     private suspend fun runBrowser(url: String, script: String): BrowserSnapshot = runWebView<BrowserSnapshot>(timeout = 3.minutes) {
         userAgent = headers["User-Agent"]!!
         if (originMatchedHeaderSupported) {
-            setOriginMatchedHeader("X-Requested-With", "", setOf(baseUrl))
+            setOriginMatchedHeader("X-Requested-With", "XMLHttpRequest", setOf(baseUrl))
         }
         var shown = false
         poll(1.seconds) {
             evaluateJs(script) { output ->
                 val snapshot = output.parseAs<String>().parseAs<BrowserSnapshot>()
                 when {
+                    snapshot.unauthorized -> reject(IOException("Acesso não autorizado pela Sakura Mangás: conflito entre códigos"))
                     snapshot.captcha || snapshot.turnstile -> {
                         if (!shown) shown = showToUser(if (snapshot.captcha) "#captcha-container" else TURNSTILE_AREA)
                     }
@@ -190,10 +211,12 @@ abstract class SakuraMangas : KeiSource() {
         private val ZONE = ZoneId.of("America/Sao_Paulo")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         private val RELATIVE_DATE = Regex("""Há\s+(\d+)\s+(\w+)""")
+        private val CHAPTER_NUMBER_REGEX = Regex("""Cap\.\s*(\d+(?:[.,]\d+)?)""")
 
         private const val BROWSER_STATE = """
             const captcha = !!document.querySelector('#captcha-container');
             const turnstile = !!window._cf_chl_opt || !!document.querySelector('iframe[src*="challenges.cloudflare.com"]');
+            const unauthorized = document.title.includes('Acesso não Autorizado') || document.body?.innerText.includes('Conflito entre códigos');
         """
 
         private val CATALOG_SCRIPT = """
@@ -205,13 +228,14 @@ abstract class SakuraMangas : KeiSource() {
                     window.__mihonSearchAt = Date.now();
                     input.value = query;
                     ['input', 'keyup', 'change'].forEach(type => input.dispatchEvent(new Event(type, { bubbles: true })));
-                    return { captcha, turnstile, ready: false, urls: [] };
+                    return { captcha, turnstile, unauthorized, ready: false, urls: [] };
                 }
                 const cards = [...document.querySelectorAll('a.card-img-wrapper')];
                 const waited = !query || (window.__mihonSearchAt && Date.now() - window.__mihonSearchAt > 4000);
                 return {
                     captcha,
                     turnstile,
+                    unauthorized,
                     ready: waited && (cards.length > 0 || !!input),
                     html: document.documentElement.outerHTML,
                     urls: [],
@@ -224,11 +248,12 @@ abstract class SakuraMangas : KeiSource() {
                 $BROWSER_STATE
                 window.__mihonDetailsAt = window.__mihonDetailsAt || Date.now();
                 const title = document.querySelector('.h1-titulo')?.textContent.trim() || '';
-                const chapters = document.querySelectorAll('.chapter-list .capitulo-item');
+                const chapters = document.querySelectorAll('.chapter-item.parent');
                 const siteError = document.querySelector('.chapter-list .text-danger')?.textContent.trim() || null;
                 return {
                     captcha,
                     turnstile,
+                    unauthorized,
                     ready: !!title && chapters.length > 0,
                     error: !title && siteError && Date.now() - window.__mihonDetailsAt > 10000 ? siteError : null,
                     html: document.documentElement.outerHTML,
@@ -252,6 +277,7 @@ abstract class SakuraMangas : KeiSource() {
                 return {
                     captcha,
                     turnstile,
+                    unauthorized,
                     ready: urls.length > 0 && window.__mihonStable >= 2,
                     html: null,
                     urls,

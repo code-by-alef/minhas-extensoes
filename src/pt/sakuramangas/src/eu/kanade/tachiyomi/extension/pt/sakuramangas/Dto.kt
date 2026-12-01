@@ -26,6 +26,7 @@ class LatestMangaDto(
 class BrowserSnapshot(
     val captcha: Boolean = false,
     val turnstile: Boolean = false,
+    val unauthorized: Boolean = false,
     val ready: Boolean = false,
     val error: String? = null,
     val html: String? = null,
