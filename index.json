@@ -28,6 +28,90 @@
             "homeUrl": "https://hiperdex.tv"
           }
         ]
+      },
+      {
+        "name": "LeerCapitulo",
+        "packageName": "eu.kanade.tachiyomi.extension.es.leercapitulo",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.leercapitulo-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.leercapitulo.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.leercapitulo-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_SAFE",
+        "sources": [
+          {
+            "id": "5621901596522308538",
+            "name": "LeerCapitulo",
+            "language": "es",
+            "homeUrl": "https://www.leercapitulo.co"
+          }
+        ]
+      },
+      {
+        "name": "Manga Crab",
+        "packageName": "eu.kanade.tachiyomi.extension.es.mangacrab",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.mangacrab-v1.6.26.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.mangacrab.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.mangacrab-v1.6.26.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106026",
+        "versionName": "1.6.26",
+        "contentWarning": "CONTENT_WARNING_SAFE",
+        "sources": [
+          {
+            "id": "6167683270485370369",
+            "name": "Manga Crab",
+            "language": "es",
+            "homeUrl": "https://es.mangacrab.org"
+          }
+        ]
+      },
+      {
+        "name": "Rawkuma",
+        "packageName": "eu.kanade.tachiyomi.extension.ja.rawkuma",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-ja.rawkuma-v1.6.44.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.ja.rawkuma.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-ja.rawkuma-v1.6.44.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106044",
+        "versionName": "1.6.44",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "5746834068092446709",
+            "name": "Rawkuma",
+            "language": "ja",
+            "homeUrl": "https://rawkuma.net"
+          }
+        ]
+      },
+      {
+        "name": "Sakura Mang\u00e1s",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.sakuramangas",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.sakuramangas-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.sakuramangas.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.sakuramangas-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "5312747352055987615",
+            "name": "Sakura Mang\u00e1s",
+            "language": "pt-BR",
+            "homeUrl": "https://sakuramangas.org"
+          }
+        ]
       }
     ]
   }
