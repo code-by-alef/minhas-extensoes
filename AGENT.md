@@ -138,3 +138,30 @@ Se um tema ou biblioteca compartilhada for alterado, execute o lint diretamente 
 - Caminho registrado em `personal-extensions.txt`.
 - Temporários e segredos fora do commit.
 - Push na `main` seguido da confirmação do workflow e dos artefatos na branch `repo`.
+
+## 5. Automação determinística por URL
+
+Nenhuma etapa usa tokens ou APIs de IA. A automação somente cria módulos novos quando reconhece um tema compatível de `lib-multisrc`; sites totalmente customizados ficam de fora de `personal-extensions.txt` e geram `scripts/last_custom_site.txt` para implementação manual seguindo este guia.
+
+### Painel Web no Windows
+
+1. Dê um duplo clique em `abrir-painel.bat` na raiz do repositório.
+2. O script inicia `scripts/web_panel.py` e abre `http://127.0.0.1:8080` no navegador padrão.
+3. Cole uma ou várias URLs, escolha idioma/NSFW e mantenha ou desmarque o commit/push automático.
+4. Acompanhe os logs de detecção, Gradle e Git. As extensões ativas podem ser removidas da lista sem apagar seu código-fonte.
+5. Feche o terminal do painel para encerrar o servidor local.
+
+### GitHub Actions no celular ou navegador
+
+1. Abra **Actions → Add site by URL → Run workflow**.
+2. Informe uma URL ou várias separadas por vírgula e, se necessário, ajuste idioma e NSFW.
+3. O workflow instala Python, `requests`, `beautifulsoup4` e `pillow`, executa o mesmo motor do painel e compila os módulos encontrados.
+4. Se houver alterações em `src/` ou `personal-extensions.txt`, o workflow faz commit/push na `main`. Em seguida, `build-personal-repo.yml` publica automaticamente os APKs/JARs assinados na branch `repo`.
+
+### Linha de comando
+
+```bat
+python scripts\auto_add_site.py --url "https://exemplo.com" --lang auto --nsfw auto
+```
+
+Use `--dry-run` para inspecionar catálogo, idioma e tema sem criar arquivos, alterar a lista ou executar o build. Para vários sites, separe as URLs por vírgula. Novos módulos que falharem no build são removidos; módulos existentes só entram na lista após compilação bem-sucedida.

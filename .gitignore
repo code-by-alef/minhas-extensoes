@@ -13,3 +13,4 @@ generated-src/
 .kotlin
 *.jks
 *.keystore
+scripts/last_custom_site.txt
