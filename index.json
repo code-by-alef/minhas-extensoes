@@ -114,6 +114,27 @@
         ]
       },
       {
+        "name": "ZonaTMO.org (unoriginal)",
+        "packageName": "eu.kanade.tachiyomi.extension.es.zonatmoorgunoriginal",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.zonatmoorgunoriginal-v1.6.5.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.zonatmoorgunoriginal.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.zonatmoorgunoriginal-v1.6.5.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106005",
+        "versionName": "1.6.5",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "7391754027638645731",
+            "name": "ZonaTMO.org (unoriginal)",
+            "language": "es",
+            "homeUrl": "https://zonatmo.org"
+          }
+        ]
+      },
+      {
         "name": "Rawkuma",
         "packageName": "eu.kanade.tachiyomi.extension.ja.rawkuma",
         "resources": {
