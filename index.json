@@ -51,6 +51,27 @@
         ]
       },
       {
+        "name": "Komiwa",
+        "packageName": "eu.kanade.tachiyomi.extension.es.komiwa",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.komiwa-v1.6.7.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.komiwa.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.komiwa-v1.6.7.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106007",
+        "versionName": "1.6.7",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "62756090386045468",
+            "name": "Komiwa",
+            "language": "es",
+            "homeUrl": "https://www.komiwa.net"
+          }
+        ]
+      },
+      {
         "name": "LectorXD",
         "packageName": "eu.kanade.tachiyomi.extension.es.lectorxd",
         "resources": {
@@ -93,6 +114,27 @@
         ]
       },
       {
+        "name": "LeerMangaEsp",
+        "packageName": "eu.kanade.tachiyomi.extension.es.leermangaesp",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.leermangaesp-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.leermangaesp.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.leermangaesp-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "8196066207928937350",
+            "name": "LeerMangaEsp",
+            "language": "es",
+            "homeUrl": "https://mangalect.org"
+          }
+        ]
+      },
+      {
         "name": "Manga Crab",
         "packageName": "eu.kanade.tachiyomi.extension.es.mangacrab",
         "resources": {
@@ -131,6 +173,33 @@
             "name": "ManhwaWeb",
             "language": "es",
             "homeUrl": "https://manhwaweb.com"
+          }
+        ]
+      },
+      {
+        "name": "Shadow Manga",
+        "packageName": "eu.kanade.tachiyomi.extension.es.shadowmanga",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.shadowmanga-v1.6.6.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.shadowmanga.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.shadowmanga-v1.6.6.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106006",
+        "versionName": "1.6.6",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "5649269152264667286",
+            "name": "Shadow Manga",
+            "language": "es",
+            "homeUrl": "https://shademanga.com"
+          },
+          {
+            "id": "1340622632921674920",
+            "name": "Shadow Manga (+18)",
+            "language": "es",
+            "homeUrl": "https://shademanga.com"
           }
         ]
       },
