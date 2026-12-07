@@ -51,6 +51,27 @@
         ]
       },
       {
+        "name": "LectorXD",
+        "packageName": "eu.kanade.tachiyomi.extension.es.lectorxd",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.lectorxd-v1.6.6.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.lectorxd.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.lectorxd-v1.6.6.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106006",
+        "versionName": "1.6.6",
+        "contentWarning": "CONTENT_WARNING_SAFE",
+        "sources": [
+          {
+            "id": "4078570629457850125",
+            "name": "LectorXD",
+            "language": "es",
+            "homeUrl": "https://lectorxd.com"
+          }
+        ]
+      },
+      {
         "name": "LeerCapitulo",
         "packageName": "eu.kanade.tachiyomi.extension.es.leercapitulo",
         "resources": {
