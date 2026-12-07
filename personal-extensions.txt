@@ -14,3 +14,4 @@ src/es/shadowmanga
 src/es/tumanga
 src/en/comix
 src/en/mangakatana
+src/en/mangarawclub
