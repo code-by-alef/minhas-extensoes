@@ -6,3 +6,4 @@ src/es/mangacrab
 src/es/manhwaweb
 src/en/mgreadio
 src/es/zonatmoorgunoriginal
+src/es/tmohentaiunoriginal
