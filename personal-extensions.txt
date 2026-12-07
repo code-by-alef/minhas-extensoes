@@ -16,3 +16,13 @@ src/en/comix
 src/en/mangakatana
 src/en/mangarawclub
 src/es/olympusscanlation
+src/en/hentai4free
+src/en/hentairead
+src/es/hmanga
+src/pt/hentaidatia
+src/pt/hentaitecanet
+src/pt/hipercool
+src/pt/megahentai
+src/pt/muitohentai
+src/pt/mundohentai
+src/pt/tiamanhwa

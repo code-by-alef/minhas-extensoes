@@ -6,13 +6,13 @@ plugins {
 
 keiyoushi {
     name = "HentaiRead"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
 
     source {
         lang = "en"
-        baseUrl = "https://hentairead.com"
+        baseUrl = "https://hentairead.moe"
         versionId = 2
     }
 }
