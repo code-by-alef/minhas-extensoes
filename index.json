@@ -9,6 +9,31 @@
   "extensionList": {
     "extensions": [
       {
+        "name": "Comix",
+        "packageName": "eu.kanade.tachiyomi.extension.en.comix",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.comix-v1.6.66.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.comix.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-en.comix-v1.6.66.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106066",
+        "versionName": "1.6.66",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "7537715367149829912",
+            "name": "Comix",
+            "language": "en",
+            "homeUrl": "https://comix.to",
+            "mirrorUrls": [
+              "https://comix.to",
+              "https://comix.ws"
+            ]
+          }
+        ]
+      },
+      {
         "name": "Hiperdex",
         "packageName": "eu.kanade.tachiyomi.extension.en.hiperdex",
         "resources": {
@@ -26,6 +51,27 @@
             "name": "Hiperdex",
             "language": "en",
             "homeUrl": "https://hiperdex.tv"
+          }
+        ]
+      },
+      {
+        "name": "MangaKatana",
+        "packageName": "eu.kanade.tachiyomi.extension.en.mangakatana",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.mangakatana-v1.6.2.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.mangakatana.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-en.mangakatana-v1.6.2.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106002",
+        "versionName": "1.6.2",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "3170561626848540385",
+            "name": "MangaKatana",
+            "language": "en",
+            "homeUrl": "https://mangakatana.com"
           }
         ]
       },
@@ -221,6 +267,27 @@
             "name": "TMOHentai (unoriginal)",
             "language": "es",
             "homeUrl": "https://tmohentai.app"
+          }
+        ]
+      },
+      {
+        "name": "TuManga",
+        "packageName": "eu.kanade.tachiyomi.extension.es.tumanga",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.tumanga-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.tumanga.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.tumanga-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "5551346309964827736",
+            "name": "TuManga",
+            "language": "es",
+            "homeUrl": "https://tumanga.org"
           }
         ]
       },
