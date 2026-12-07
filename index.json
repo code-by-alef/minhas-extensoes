@@ -34,6 +34,48 @@
         ]
       },
       {
+        "name": "Hentai4Free",
+        "packageName": "eu.kanade.tachiyomi.extension.en.hentai4free",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.hentai4free-v1.6.61.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.hentai4free.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-en.hentai4free-v1.6.61.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106061",
+        "versionName": "1.6.61",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "6625474581258090106",
+            "name": "Hentai4Free",
+            "language": "en",
+            "homeUrl": "https://hentai4free.net"
+          }
+        ]
+      },
+      {
+        "name": "HentaiRead",
+        "packageName": "eu.kanade.tachiyomi.extension.en.hentairead",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-en.hentairead-v1.6.5.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.en.hentairead.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-en.hentairead-v1.6.5.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106005",
+        "versionName": "1.6.5",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "2299981010822511979",
+            "name": "HentaiRead",
+            "language": "en",
+            "homeUrl": "https://hentairead.moe"
+          }
+        ]
+      },
+      {
         "name": "Hiperdex",
         "packageName": "eu.kanade.tachiyomi.extension.en.hiperdex",
         "resources": {
@@ -114,6 +156,27 @@
             "name": "Mgread.io",
             "language": "en",
             "homeUrl": "https://mgread.io"
+          }
+        ]
+      },
+      {
+        "name": "HManga",
+        "packageName": "eu.kanade.tachiyomi.extension.es.hmanga",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.hmanga-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.hmanga.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.hmanga-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "6583644309098281299",
+            "name": "HManga",
+            "language": "es",
+            "homeUrl": "https://hmanga.asia"
           }
         ]
       },
@@ -376,6 +439,132 @@
         ]
       },
       {
+        "name": "Hentai da Tia",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.hentaidatia",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.hentaidatia-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.hentaidatia.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.hentaidatia-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "4905141450496874891",
+            "name": "Hentai da Tia",
+            "language": "pt-BR",
+            "homeUrl": "https://hentaidatia.com"
+          }
+        ]
+      },
+      {
+        "name": "Hentai Teca.net",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.hentaitecanet",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.hentaitecanet-v1.6.61.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.hentaitecanet.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.hentaitecanet-v1.6.61.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106061",
+        "versionName": "1.6.61",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "275884630511919537",
+            "name": "Hentai Teca.net",
+            "language": "pt-BR",
+            "homeUrl": "https://hentaiteca.net"
+          }
+        ]
+      },
+      {
+        "name": "HipercooL",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.hipercool",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.hipercool-v1.6.66.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.hipercool.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.hipercool-v1.6.66.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106066",
+        "versionName": "1.6.66",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "2379514871370953957",
+            "name": "Hipercool",
+            "language": "pt-BR",
+            "homeUrl": "https://lerhentais.com"
+          }
+        ]
+      },
+      {
+        "name": "MegaHentai",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.megahentai",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.megahentai-v1.6.0.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.megahentai.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.megahentai-v1.6.0.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106000",
+        "versionName": "1.6.0",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "6293316436960053544",
+            "name": "MegaHentai",
+            "language": "pt-BR",
+            "homeUrl": "https://megahentai.biz"
+          }
+        ]
+      },
+      {
+        "name": "Muito Hentai",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.muitohentai",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.muitohentai-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.muitohentai.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.muitohentai-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "1062606379654091909",
+            "name": "Muito Hentai",
+            "language": "pt-BR",
+            "homeUrl": "https://www.muitohentai.com"
+          }
+        ]
+      },
+      {
+        "name": "Mundo Hentai",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.mundohentai",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.mundohentai-v1.6.1.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.mundohentai.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.mundohentai-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "141171756957474060",
+            "name": "Mundo Hentai",
+            "language": "pt-BR",
+            "homeUrl": "https://mundohentaioficial.com"
+          }
+        ]
+      },
+      {
         "name": "Sakura Mang\u00e1s",
         "packageName": "eu.kanade.tachiyomi.extension.pt.sakuramangas",
         "resources": {
@@ -393,6 +582,27 @@
             "name": "Sakura Mang\u00e1s",
             "language": "pt-BR",
             "homeUrl": "https://sakuramangas.org"
+          }
+        ]
+      },
+      {
+        "name": "Tia Manhwa",
+        "packageName": "eu.kanade.tachiyomi.extension.pt.tiamanhwa",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-pt.tiamanhwa-v1.6.64.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.pt.tiamanhwa.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-pt.tiamanhwa-v1.6.64.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106064",
+        "versionName": "1.6.64",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "8823653003339002799",
+            "name": "Tia Manhwa",
+            "language": "pt-BR",
+            "homeUrl": "https://tiamanhwa.com"
           }
         ]
       }
