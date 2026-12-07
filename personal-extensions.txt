@@ -8,3 +8,6 @@ src/en/mgreadio
 src/es/zonatmoorgunoriginal
 src/es/tmohentaiunoriginal
 src/es/lectorxd
+src/es/leermangaesp
+src/es/komiwa
+src/es/shadowmanga
