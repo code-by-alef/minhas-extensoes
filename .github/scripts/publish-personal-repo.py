@@ -5,9 +5,12 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from functools import cache
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+
+from personal_build import BUNDLE, MODULE, save, summary
 
 import index_pb2
 from google.protobuf import json_format
@@ -22,7 +25,6 @@ CERTIFICATE_SHA256_REGEX = re.compile(
     r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})",
 )
 LANGUAGE_REGEX = re.compile(r"tachiyomi-([^.]+)")
-MODULE_REGEX = re.compile(r":src:(\w+):(\w+)")
 
 REPOSITORY_WEBSITE = "https://github.com/code-by-alef/minhas-extensoes"
 REPO_RAW_BASE_URL = "https://github.com/code-by-alef/minhas-extensoes/raw/repo"
@@ -34,9 +36,6 @@ REPOSITORY_ICON_URL = (
 )
 SOURCE_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = Path.cwd()
-REPO_APK_DIR = REPO_DIR / "apk"
-REPO_ICON_DIR = REPO_DIR / "icon"
-REPO_JAR_DIR = REPO_DIR / "jar"
 
 
 @cache
@@ -104,206 +103,212 @@ def get_legacy_lang(apk_name: str, sources: list[dict]) -> str:
     return lang
 
 
-def main() -> None:
-    to_delete: list[str] = json.loads(sys.argv[1])
-    modules = sys.argv[2].split()
+class SigningError(ValueError):
+    pass
 
-    REPO_APK_DIR.mkdir(parents=True, exist_ok=True)
-    REPO_ICON_DIR.mkdir(parents=True, exist_ok=True)
-    REPO_JAR_DIR.mkdir(parents=True, exist_ok=True)
 
-    for module in to_delete:
-        for apk in REPO_APK_DIR.glob(f"tachiyomi-{module}-v*.apk"):
-            print(f"Removing {apk.name}")
-            apk.unlink()
-        for jar in REPO_JAR_DIR.glob(f"tachiyomi-{module}-v*.jar"):
-            print(f"Removing {jar.name}")
-            jar.unlink()
-        icon = REPO_ICON_DIR / f"eu.kanade.tachiyomi.extension.{module}.png"
-        if icon.exists():
-            print(f"Removing {icon.name}")
-            icon.unlink()
-
-    new_extensions = []
-    new_extensions_v2 = []
-    signing_key_fingerprint = None
-    repository_icon_written = False
-    for module in modules:
-        match = MODULE_REGEX.fullmatch(module)
-        if match is None:
-            raise ValueError(f"Invalid module: {module}")
-        lang, extension = match.groups()
-        build_dir = SOURCE_DIR / "src" / lang / extension / "build"
-        info_file = build_dir / "keiyoushi-source-info.json"
-        with info_file.open(encoding="utf-8") as file:
-            info = json.load(file)
-
-        package_name = info["packageName"]
-        apk = next((build_dir / "outputs/apk/release").glob("*.apk"), None)
-        if apk is None:
-            raise FileNotFoundError(f"{package_name}: release APK not found")
-        jar = next((build_dir / "outputs/jar/release").glob("*.jar"), None)
-        if jar is None:
-            raise FileNotFoundError(f"{package_name}: release JAR not found")
-
+def candidate(row, directory, expected_key):
+    module, package_name = row["module"], row["package"]
+    if not MODULE.fullmatch(module) or not re.fullmatch(r"eu\.kanade\.tachiyomi\.extension\.[\w.]+", package_name):
+        raise ValueError("Módulo ou pacote inválido")
+    info = json.loads((directory/"keiyoushi-source-info.json").read_text(encoding="utf-8"))
+    release = json.loads((directory/"output-metadata.json").read_text(encoding="utf-8"))
+    element, = release["elements"]
+    version = info["versionName"]
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+        raise ValueError("Versão de release inválida")
+    stem = "tachiyomi-" + package_name.removeprefix("eu.kanade.tachiyomi.extension.") + "-v" + version
+    apk, = directory.glob("*.apk")
+    jar, = directory.glob("*.jar")
+    apk_name, jar_name = stem+".apk", stem+".jar"
+    if (release["applicationId"] != package_name or info["packageName"] != package_name or
+        info["module"] != module[4:].replace("/", ".") or release["variantName"] != "release" or
+        element["outputFile"] != apk.name or element["versionCode"] != info["versionCode"] or
+        element["versionName"] != version or apk.name.replace("-release.apk", ".apk") != apk_name or
+        jar.name.replace("-release.jar", ".jar") != jar_name or not info["sources"]):
+        raise ValueError("Identidade ou metadados de release divergentes")
+    try:
         fingerprint = get_certificate_sha256(apk)
-        if signing_key_fingerprint is None:
-            signing_key_fingerprint = fingerprint
-        elif fingerprint != signing_key_fingerprint:
-            raise ValueError(f"{package_name}: APK uses a different signing certificate")
+        if expected_key and expected_key != fingerprint:
+            raise ValueError("Certificado diferente da chave do catálogo")
+    except ValueError as error:
+        raise SigningError(str(error)) from error
 
-        apk_name = apk.name.replace("-release.apk", ".apk")
-        shutil.copy2(apk, REPO_APK_DIR / apk_name)
-        jar_name = jar.name.replace("-release.jar", ".jar")
-        shutil.copy2(jar, REPO_JAR_DIR / jar_name)
-
-        badging = subprocess.check_output(
-            [aapt(), "dump", "--include-meta-data", "badging", apk],
-            text=True,
+    badging = subprocess.check_output([aapt(), "dump", "--include-meta-data", "badging", apk], encoding="utf-8", errors="replace")
+    identity = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging, re.M)
+    if not identity or identity.groups() != (package_name, str(info["versionCode"]), version):
+        raise ValueError("Manifesto do APK divergente")
+    with ZipFile(apk) as archive:
+        if "classes.dex" not in archive.namelist() or archive.testzip():
+            raise ValueError("APK incompleto")
+        icons = []
+        for pattern in (APPLICATION_ICON_320_REGEX, APPLICATION_ICON_640_REGEX):
+            match = pattern.search(badging)
+            if not match:
+                raise ValueError("Ícone obrigatório ausente")
+            icons.append(archive.read(match[1]))
+        if not all(icons):
+            raise ValueError("Ícone vazio")
+    with ZipFile(jar) as archive:
+        manifest = ET.fromstring(archive.read("AndroidManifest.xml"))
+        android = "{http://schemas.android.com/apk/res/android}"
+        if (manifest.get("package") != package_name or manifest.get(android+"versionCode") != str(info["versionCode"])
+            or manifest.get(android+"versionName") != version or archive.testzip()
+            or not any(name.endswith(".class") for name in archive.namelist())):
+            raise ValueError("Manifesto ou conteúdo do JAR divergente")
+    sources = info["sources"]
+    v2 = (
+        index_pb2.Extension(
+            name=info["name"],
+            packageName=package_name,
+            resources=index_pb2.Resources(
+                apkUrl=f"{REPO_RAW_BASE_URL}/apk/{apk_name}",
+                iconUrl=f"{REPO_RAW_BASE_URL}/icon/{package_name}.png",
+                jarUrl=f"{REPO_RAW_BASE_URL}/jar/{jar_name}",
+            ),
+            extensionLib=info["extensionLib"],
+            versionCode=info["versionCode"],
+            versionName=info["versionName"],
+            contentWarning=info["contentWarning"],
+            sources=[
+                index_pb2.Source(
+                    id=int(source["id"]),
+                    name=source["name"],
+                    language=source["lang"],
+                    homeUrl=source["baseUrl"],
+                    mirrorUrls=source.get("mirrorUrls", []),
+                )
+                for source in sources
+            ],
         )
-        icon_match = APPLICATION_ICON_320_REGEX.search(badging)
-        if icon_match is None:
-            raise ValueError(f"{package_name}: 320 dpi application icon not found")
-        with (
-            ZipFile(apk) as archive,
-            archive.open(icon_match.group(1)) as source,
-            (REPO_ICON_DIR / f"{package_name}.png").open("wb") as destination,
-        ):
-            shutil.copyfileobj(source, destination)
-
-        if not repository_icon_written:
-            repository_icon_match = APPLICATION_ICON_640_REGEX.search(badging)
-            if repository_icon_match is None:
-                raise ValueError(f"{package_name}: 640 dpi repository icon not found")
-            with (
-                ZipFile(apk) as archive,
-                archive.open(repository_icon_match.group(1)) as source,
-                (REPO_DIR / REPOSITORY_ICON_FILE).open("wb") as destination,
-            ):
-                shutil.copyfileobj(source, destination)
-            repository_icon_written = True
-
-        sources = info["sources"]
-        new_extensions_v2.append(
-            index_pb2.Extension(
-                name=info["name"],
-                packageName=package_name,
-                resources=index_pb2.Resources(
-                    apkUrl=f"{REPO_RAW_BASE_URL}/apk/{apk_name}",
-                    iconUrl=f"{REPO_RAW_BASE_URL}/icon/{package_name}.png",
-                    jarUrl=f"{REPO_RAW_BASE_URL}/jar/{jar_name}",
-                ),
-                extensionLib=info["extensionLib"],
-                versionCode=info["versionCode"],
-                versionName=info["versionName"],
-                contentWarning=info["contentWarning"],
-                sources=[
-                    index_pb2.Source(
-                        id=int(source["id"]),
-                        name=source["name"],
-                        language=source["lang"],
-                        homeUrl=source["baseUrl"],
-                        mirrorUrls=source.get("mirrorUrls", []),
-                    )
-                    for source in sources
-                ],
-            )
-        )
-        new_extensions.append(
-            {
-                "name": f"Tachiyomi: {info['name']}",
-                "pkg": package_name,
-                "apk": apk_name,
-                "lang": get_legacy_lang(apk_name, sources),
-                "code": info["versionCode"],
-                "version": info["versionName"],
-                "nsfw": 1 if info["contentWarning"] > 2 else 0,
-                "sources": [
-                    {
-                        "name": source["name"],
-                        "lang": source["lang"],
-                        "id": str(source["id"]),
-                        "baseUrl": source["baseUrl"],
-                    }
-                    for source in sources
-                ],
-            }
-        )
-
-    if signing_key_fingerprint is None:
-        raise ValueError("No signed APKs found")
-
-    index_file = REPO_DIR / "index.min.json"
-    if index_file.exists():
-        with index_file.open(encoding="utf-8") as file:
-            remote_extensions = json.load(file)
-    else:
-        remote_extensions = []
-
-    all_extensions = [
-        extension
-        for extension in remote_extensions
-        if not any(
-            extension["pkg"].endswith(f".{module}") for module in to_delete
-        )
-    ]
-    all_extensions.extend(new_extensions)
-    all_extensions.sort(key=lambda extension: extension["pkg"])
-
-    with index_file.open("w", encoding="utf-8") as file:
-        json.dump(all_extensions, file, ensure_ascii=False, separators=(",", ":"))
-
-    index_pb_file = REPO_DIR / "index.pb"
-    remote_proto = index_pb2.Index()
-    if index_pb_file.exists():
-        remote_proto.ParseFromString(gzip.decompress(index_pb_file.read_bytes()))
-
-    all_extensions_v2 = [
-        extension
-        for extension in remote_proto.extensionList.extensions
-        if not any(
-            extension.packageName.endswith(f".{module}") for module in to_delete
-        )
-    ]
-    all_extensions_v2.extend(new_extensions_v2)
-    all_extensions_v2.sort(key=lambda extension: extension.packageName)
-
-    index = index_pb2.Index(
-        name="Minhas Extensoes",
-        badgeLabel="ME",
-        signingKey=signing_key_fingerprint,
-        contact=index_pb2.Contact(website=REPOSITORY_WEBSITE),
-        iconUrl=REPOSITORY_ICON_URL,
-        extensionList=index_pb2.ExtensionList(extensions=all_extensions_v2),
+    )
+    v1 = (
+        {
+            "name": f"Tachiyomi: {info['name']}",
+            "pkg": package_name,
+            "apk": apk_name,
+            "lang": get_legacy_lang(apk_name, sources),
+            "code": info["versionCode"],
+            "version": info["versionName"],
+            "nsfw": 1 if info["contentWarning"] > 2 else 0,
+            "sources": [
+                {
+                    "name": source["name"],
+                    "lang": source["lang"],
+                    "id": str(source["id"]),
+                    "baseUrl": source["baseUrl"],
+                }
+                for source in sources
+            ],
+        }
     )
 
-    with (REPO_DIR / "index.json").open("w", encoding="utf-8") as file:
-        file.write(
-            json_format.MessageToJson(
-                index,
-                always_print_fields_with_no_presence=False,
-                preserving_proto_field_name=True,
-            )
-        )
+    return v1, v2, fingerprint, apk, jar, icons
 
-    with index_pb_file.open("wb") as file:
-        file.write(gzip.compress(index.SerializeToString(deterministic=True), mtime=0))
 
-    repo_metadata = {
-        "index_v2": INDEX_V2_URL,
-        "meta": {
-            "name": "Minhas Extensoes",
-            "website": REPOSITORY_WEBSITE,
-            "signingKeyFingerprint": signing_key_fingerprint,
-        }
-    }
-    with (REPO_DIR / "repo.json").open("w", encoding="utf-8") as file:
-        json.dump(repo_metadata, file, ensure_ascii=False, indent=2)
-        file.write("\n")
+def by_package(entries, key):
+    result = {key(item): item for item in entries}
+    if len(result) != len(entries):
+        raise ValueError("Pacotes duplicados no catálogo")
+    return result
 
-    print(f"Published {len(new_extensions)} extensions; index has {len(all_extensions)}")
-    print(f"Signing key SHA-256: {signing_key_fingerprint}")
+
+def catalogs(repo):
+    pb = index_pb2.Index()
+    pb.ParseFromString(gzip.decompress((repo/"index.pb").read_bytes()))
+    pretty = json_format.Parse((repo/"index.json").read_text(encoding="utf-8"), index_pb2.Index())
+    legacy = by_package(json.loads((repo/"index.min.json").read_text(encoding="utf-8")), lambda i: i["pkg"])
+    meta = json.loads((repo/"repo.json").read_text(encoding="utf-8"))
+    modern = by_package(pb.extensionList.extensions, lambda i: i.packageName)
+    if (pb != pretty or modern.keys() != legacy.keys() or not pb.signingKey or
+        pb.signingKey != meta["meta"]["signingKeyFingerprint"] or meta["index_v2"] != INDEX_V2_URL):
+        raise ValueError("Os índices existentes ou a chave do repositório divergem")
+    for pkg, item in legacy.items():
+        ext = modern[pkg]
+        if (item["code"] != ext.versionCode or item["version"] != ext.versionName or
+            [str(s.id) for s in ext.sources] != [str(s["id"]) for s in item["sources"]]):
+            raise ValueError(f"Índices divergentes para {pkg}")
+        for sub, url, filename in (("apk", ext.resources.apkUrl, item["apk"]),
+                                   ("jar", ext.resources.jarUrl, item["apk"][:-4]+".jar"),
+                                   ("icon", ext.resources.iconUrl, pkg+".png")):
+            path = repo / sub / filename
+            if (Path(filename).name != filename or url != f"{REPO_RAW_BASE_URL}/{sub}/{filename}" or
+                not path.is_file() or not path.stat().st_size):
+                raise ValueError(f"Recurso ausente ou inválido para {pkg}: {sub}")
+    return legacy, pb, meta
+
+
+def publish_valid(rows, bundle, repo, fresh=False):
+    if fresh and not any(p.name != ".git" for p in repo.iterdir()):
+        old, index, meta = {}, index_pb2.Index(), {}
+    else:
+        old, index, meta = catalogs(repo)
+    legacy = old.copy()
+    modern = by_package(index.extensionList.extensions, lambda i: i.packageName)
+    certificate = index.signingKey
+    accepted = {}
+    for row in rows:
+        if row["status"] != "built":
+            continue
+        try:
+            if not MODULE.fullmatch(row["module"]):
+                raise ValueError("Módulo inválido")
+            data = candidate(row, bundle / row["module"], certificate)
+            item, ext, key, apk, jar, icons = data
+            pkg = item["pkg"]
+            if pkg in accepted or (pkg in old and old[pkg]["code"] > item["code"]):
+                raise ValueError("Pacote duplicado ou tentativa de regressão da versão")
+            if pkg in old:
+                if not {s["id"] for s in old[pkg]["sources"]}.issubset({s["id"] for s in item["sources"]}):
+                    raise ValueError("A atualização perderia identificadores de fontes já publicadas")
+                if old[pkg]["code"] == item["code"]:
+                    if old[pkg] != item or modern[pkg] != ext:
+                        raise ValueError("Metadados diferentes para o mesmo versionCode")
+                    row.update(status="ready", version=item["code"])
+                    continue
+            certificate = key
+            accepted[pkg] = data
+        except SigningError as error:
+            row.update(status="signing", reason=str(error))
+        except (ValueError, OSError, BadZipFile, KeyError, ET.ParseError, subprocess.CalledProcessError, TypeError) as error:
+            row.update(status="artifact", reason=str(error))
+    if not accepted:
+        return
+    for sub in ("apk", "jar", "icon"):
+        (repo/sub).mkdir(exist_ok=True)
+    for pkg, (item, ext, key, apk, jar, icons) in accepted.items():
+        legacy[pkg], modern[pkg] = item, ext
+        shutil.copyfile(apk, repo / "apk" / item["apk"])
+        shutil.copyfile(jar, repo / "jar" / ext.resources.jarUrl.rsplit("/", 1)[1])
+        (repo/"icon"/(pkg+".png")).write_bytes(icons[0])
+        if not (repo/REPOSITORY_ICON_FILE).exists():
+            (repo/REPOSITORY_ICON_FILE).write_bytes(icons[1])
+    if not index.signingKey:
+        index.name, index.badgeLabel, index.signingKey = "Minhas Extensoes", "ME", certificate
+        index.contact.website, index.iconUrl = REPOSITORY_WEBSITE, REPOSITORY_ICON_URL
+        meta = {"index_v2": INDEX_V2_URL, "meta":{"name":index.name, "website":REPOSITORY_WEBSITE,
+                                                 "signingKeyFingerprint":certificate}}
+    del index.extensionList.extensions[:]
+    index.extensionList.extensions.extend(modern[k] for k in sorted(modern))
+    (repo/"index.min.json").write_text(json.dumps([legacy[k] for k in sorted(legacy)], ensure_ascii=False,
+                                                  separators=(",", ":")), encoding="utf-8")
+    (repo/"index.json").write_text(json_format.MessageToJson(index, preserving_proto_field_name=True), encoding="utf-8")
+    (repo/"index.pb").write_bytes(gzip.compress(index.SerializeToString(deterministic=True), mtime=0))
+    if not (repo/"repo.json").exists():
+        (repo/"repo.json").write_text(json.dumps(meta, indent=2)+"\n", encoding="utf-8")
+    verified, _, _ = catalogs(repo)
+    if any(verified.get(pkg) != item for pkg, item in old.items() if pkg not in accepted):
+        raise ValueError("Uma extensão fora da operação foi alterada")
+    for row in rows:
+        if row["status"] == "built" and row["package"] in accepted:
+            row.update(status="ready", version=accepted[row["package"]][0]["code"])
 
 
 if __name__ == "__main__":
-    main()
+    report = json.loads((BUNDLE/"build.json").read_text(encoding="utf-8"))
+    if report["commit"] != os.environ["GITHUB_SHA"]:
+        raise ValueError("Artefatos de outro commit")
+    rows = report["modules"]
+    publish_valid(rows, BUNDLE, REPO_DIR, os.environ.get("FRESH") == "true")
+    save(rows, BUNDLE/"publication.json")
+    summary(rows)

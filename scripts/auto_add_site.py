@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import html as html_entities
 import json
 import os
 import re
@@ -16,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 try:
@@ -40,6 +41,8 @@ THEME_SIGNATURES = (
     ("zmanga", ("zmanga", "flexbox2-item", "advanced-search")),
     ("foolslide", ("foolslide", "foolz", "/directory/", "/latest/")),
     ("heancms", ("heancms", "hean-cms", "data-hean")),
+    ("mangareader", ("manga_list-sbs", "manga-poster", "container-reader-chapter", "data-reading-id")),
+    ("manga18", ("story_item", "mg_info", "mg_name", "chapter_box")),
 )
 
 
@@ -65,6 +68,21 @@ class SiteResult:
     built: bool = False
     custom: bool = False
     error: str | None = None
+    normalized: str = ""
+    name: str = ""
+    language: str = ""
+    slug: str = ""
+    theme: str = ""
+    stage: str = "identificação"
+    category: str = ""
+    message: str = ""
+    existing: bool = False
+    created: bool = False
+
+    def fail(self, category: str, message: str) -> SiteResult:
+        self.category = category
+        self.error = message
+        return self
 
 
 def log(message: str) -> None:
@@ -105,14 +123,18 @@ def normalize_url(value: str) -> tuple[str, str, str]:
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"URL inválida: {value}")
     host = parsed.hostname.lower().removeprefix("www.")
+    host = host.encode("idna").decode("ascii")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", host):
+        raise ValueError("O domínio precisa ser um hostname HTTP válido.")
     origin = f"https://{host}".rstrip("/")
     labels = host.split(".")
-    index = -3 if len(labels) >= 3 and labels[-2] in {"com", "co", "net", "org"} else -2
-    base = labels[index] if len(labels) >= 2 else labels[0]
+    domain_parts = 3 if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in {"com", "co", "net", "org"} else 2
+    base = labels[0] if len(labels) > domain_parts else labels[max(0, len(labels) - domain_parts)]
     slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode().lower()).strip("-")
     if not slug:
         raise ValueError(f"Não foi possível derivar o slug de {host}")
-    return origin, host, slug
+    # Match the directory and package name chosen by ext-bootstrap.py.
+    return origin, host, class_name(slug).lower()
 
 
 def read_build_files() -> list[Path]:
@@ -126,18 +148,21 @@ def find_existing(host: str, slug: str, lang: str) -> tuple[Path, str] | None:
         relative = build_file.parent.relative_to(ROOT).as_posix()
         direct.append((build_file, relative))
         content = build_file.read_text(encoding="utf-8", errors="replace").lower()
-        if host in content:
+        declared = re.findall(r'https?://[^"\s]+', content)
+        if any(urllib.parse.urlsplit(url).hostname in (host, f"www.{host}") for url in declared):
             domain_matches.append((build_file, relative))
     if domain_matches:
-        build_file, relative = domain_matches[0]
-        return build_file, relative
+        if lang != "auto":
+            lang_prefix = f"src/{LANG_SOURCES[lang]}/"
+            for match in domain_matches:
+                if match[1].startswith(lang_prefix):
+                    return match
+        return domain_matches[0]
     if lang != "auto":
         expected = f"src/{LANG_SOURCES[lang]}/{slug}"
         for build_file, relative in direct:
             if relative == expected:
                 return build_file, relative
-    if len(direct) == 1:
-        return direct[0]
     exact_slug = [(file, relative) for file, relative in direct if relative.rsplit("/", 1)[-1] == slug]
     if len(exact_slug) == 1:
         return exact_slug[0]
@@ -228,7 +253,7 @@ def site_name(html: str, slug: str) -> str:
     for separator in (" | ", " — ", " – "):
         if separator in name:
             name = name.split(separator, 1)[0].strip()
-    return name or slug.replace("-", " ").title()
+    return html_entities.unescape(name) or slug.replace("-", " ").title()
 
 
 def available_themes() -> dict[str, ThemeInfo]:
@@ -251,13 +276,26 @@ def available_themes() -> dict[str, ThemeInfo]:
 
 def detect_theme(html: str, themes: dict[str, ThemeInfo]) -> str | None:
     lowered = html.lower()
+    candidates = []
     for theme, signatures in THEME_SIGNATURES:
-        if theme in themes and any(signature in lowered for signature in signatures):
-            return theme
-    for theme in themes:
-        if re.search(rf"(?:^|[^a-z0-9]){re.escape(theme)}(?:[^a-z0-9]|$)", lowered):
-            return theme
-    return None
+        hits = {signature for signature in signatures if signature in lowered}
+        if theme not in themes or len(hits) < 2:
+            continue
+        if theme == "foolslide" and not hits.intersection({"foolslide", "foolz"}):
+            continue
+        candidates.append(theme)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def custom_reason(body: str) -> str:
+    lowered = body.lower()
+    if body.lstrip().startswith(("{", "[")):
+        return "Resposta JSON sem um conector compatível confirmado."
+    if "wp-content/" in lowered:
+        return "WordPress detectado, mas os seletores não confirmaram um template compatível."
+    if "qwik/json" in lowered or "__next_data__" in lowered or "<script type=\"module\"" in lowered:
+        return "Há renderização por JavaScript, sem um template compatível confirmado."
+    return "Nenhum template confirmou a estrutura. Revise os seletores e o leitor conforme AGENT.md."
 
 
 def inspect_examples(theme: str) -> None:
@@ -279,6 +317,7 @@ def class_name(slug: str) -> str:
 
 
 def gradle_text(name: str, theme: str | None, warning: str, lang: str, origin: str) -> str:
+    kotlin_name = json.dumps(name, ensure_ascii=False).replace("$", "\\$")
     theme_line = f'    theme = "{theme}"\n' if theme else ""
     return f'''import io.github.keiyoushi.gradle.api.ContentWarning
 
@@ -287,7 +326,7 @@ plugins {{
 }}
 
 keiyoushi {{
-    name = {json.dumps(name, ensure_ascii=False)}
+    name = {kotlin_name}
     versionCode = 1
     contentWarning = ContentWarning.{warning}
     libVersion = "1.6"
@@ -373,10 +412,12 @@ def create_icons(origin: str, html: str, destination: Path) -> None:
             fallback_png(destination / f"mipmap-{density}" / "ic_launcher.png", size)
 
 
-def run_gradle(lang_folder: str, slug: str, dry_run: bool) -> bool:
+def run_gradle(lang_folder: str, slug: str, dry_run: bool, *, lint: bool = False, outcome: SiteResult | None = None) -> bool:
     task = f":src:{lang_folder}:{slug}:assembleRelease"
     executable = "gradlew.bat" if os.name == "nt" else "./gradlew"
     command = [str(ROOT / executable), task]
+    if lint:
+        command.append(f":src:{lang_folder}:{slug}:lintRelease")
     log(f"  Build: {' '.join(command)}")
     if dry_run:
         return True
@@ -386,6 +427,9 @@ def run_gradle(lang_folder: str, slug: str, dry_run: bool) -> bool:
         java_home = Path(env.get("JAVA_HOME", ""))
         if not (java_home / "bin" / "java.exe").is_file():
             candidates = sorted(Path("C:/Program Files/Java").glob("jdk-*"), reverse=True)
+            java_on_path = shutil.which("java")
+            if java_on_path:
+                candidates.insert(0, Path(java_on_path).resolve().parent.parent)
             candidates += [Path("C:/Program Files/Java/jdk-25")]
             for candidate in candidates:
                 if (candidate / "bin" / "java.exe").is_file():
@@ -398,9 +442,21 @@ def run_gradle(lang_folder: str, slug: str, dry_run: bool) -> bool:
 
     process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1)
     assert process.stdout is not None
+    failure = "compilação"
     for line in process.stdout:
+        task = re.search(r"> Task (\S+) FAILED", line)
+        if task:
+            name = task[1].rsplit(":", 1)[-1].lower()
+            if "lint" in name or "spotless" in name:
+                failure = "lint"
+            elif "sign" in name:
+                failure = "assinatura"
         log(f"    {line.rstrip()}")
-    return process.wait() == 0
+    succeeded = process.wait() == 0
+    if not succeeded and outcome is not None:
+        outcome.stage = failure
+        outcome.fail(failure, f"Falha de {failure}. Consulte o log do Gradle.")
+    return succeeded
 
 
 def register_module(relative: str, dry_run: bool) -> bool:
@@ -419,6 +475,7 @@ def register_module(relative: str, dry_run: bool) -> bool:
 
 def custom_diagnostic(url: str, result: FetchResult, html: str, reason: str, dry_run: bool) -> None:
     scripts = re.findall(r'<script[^>]+src=["\']([^"\']+)', html, re.I)[:6]
+    scripts = [urllib.parse.urlsplit(script).path for script in scripts]
     classes = []
     for value in re.findall(r'class=["\']([^"\']+)', html, re.I)[:20]:
         classes.extend(value.split())
@@ -429,46 +486,98 @@ def custom_diagnostic(url: str, result: FetchResult, html: str, reason: str, dry
         CUSTOM_FILE.write_text(text, encoding="utf-8")
 
 
-def process_url(url: str, lang: str, nsfw: str, dry_run: bool, themes: dict[str, ThemeInfo]) -> SiteResult:
+def process_url(
+    url: str, lang: str, nsfw: str, dry_run: bool, themes: dict[str, ThemeInfo],
+    *, register: bool = True, lint: bool = False, name: str = "", slug: str = "", module: str = "",
+) -> SiteResult:
     result = SiteResult(url)
-    origin, host, slug = normalize_url(url)
+    try:
+        return process_site(result, lang, nsfw, dry_run, themes, register, lint, name, slug, module)
+    except Exception as error:
+        if result.stage == "acesso":
+            category = "timeout" if isinstance(error, TimeoutError) or "timed out" in str(error).lower() else "conexão"
+        else:
+            category = result.stage
+        return result.fail(category, str(error))
+
+
+def process_site(result, lang, nsfw, dry_run, themes, register, lint, name, slug, module) -> SiteResult:
+    origin, host, default_slug = normalize_url(result.url)
+    result.normalized = origin + "/"
+    if slug and not re.fullmatch(r"[a-z][a-z0-9]*", slug):
+        raise ValueError("Use um slug com letras minúsculas e números, começando por uma letra.")
+    explicit_slug = bool(slug)
+    slug = slug or default_slug
+    result.slug = slug
+    result.language = lang
+    result.name = name
+    url = result.url
     log(f"\n== {origin} (slug={slug}) ==")
-    existing = find_existing(host, slug, lang)
+    alias = {"visualikigai.cmpunjabrashancard.pk": "src/es/ikigaimangas"}.get(host)
+    if module or alias:
+        selected = ROOT / (module or alias)
+        if not re.fullmatch(r"src/[a-z0-9_-]+/[a-z0-9_-]+", module or alias) or not (selected / "build.gradle.kts").is_file():
+            raise ValueError("Módulo inválido para retomada.")
+        existing = (selected / "build.gradle.kts", module or alias)
+    else:
+        existing = find_existing(host, "" if explicit_slug or default_slug != domain_slug(host) else slug, lang)
     if existing:
         build_file, relative = existing
         lang_folder = build_file.parent.parent.name
         result.module = relative
+        result.existing = True
+        result.slug = build_file.parent.name
+        result.language = next((code for code, folder in LANG_SOURCES.items() if folder == lang_folder), lang_folder)
         log(f"  Extensão existente: {relative}")
         original_content = build_file.read_text(encoding="utf-8")
+        result.name = result.name or next(iter(re.findall(r'(?m)^\s*name\s*=\s*"([^"]+)"', original_content)), result.slug)
+        if alias:
+            result.stage = "validação"
+            return result.fail("leitor", "Ikigai Mangas identificado. O espelho pede uma etapa de anúncio no leitor e não expôs páginas na leitura testada. Revise manualmente antes de mudar o domínio do módulo existente.")
+        result.stage = "criação"
         changed = update_existing(build_file, origin, dry_run)
-        if run_gradle(lang_folder, slug, dry_run):
-            result.built = True
-            result.changed = register_module(relative, dry_run) or changed
-        else:
-            result.error = "Build falhou"
-            if changed and not dry_run:
+        result.stage = "compilação"
+        built = False
+        try:
+            built = run_gradle(lang_folder, build_file.parent.name, dry_run, lint=lint, outcome=result)
+        finally:
+            if not built and changed and not dry_run:
                 build_file.write_text(original_content, encoding="utf-8")
+        if built:
+            result.built = True
+            result.changed = (register and register_module(relative, dry_run)) or changed
         return result
 
     log("  Nenhuma extensão existente encontrada; inspecionando HTML")
+    result.stage = "acesso"
     response = fetch(origin + "/", accept="text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
     html = response.text
+    result.language = html_lang(html, host, lang)
+    result.name = name or site_name(html, slug)
     if response.status >= 400:
-        result.custom = True
-        custom_diagnostic(origin, response, html, f"HTTP {response.status}", dry_run)
-        return result
+        code = response.status
+        category = "http_5xx" if code >= 500 else "http_404_410" if code in (404, 410) else f"http_{code}"
+        return result.fail(category, f"HTTP {code}")
+
+    final_origin, final_host, _ = normalize_url(response.url)
+    if final_host != host and not final_host.endswith("." + host) and not host.endswith("." + final_host):
+        return result.fail("redirecionamento", f"O site redireciona para {final_origin}. Revise o destino.")
 
     detected_lang = html_lang(html, host, lang)
     lang_folder = LANG_SOURCES[detected_lang]
-    name = site_name(html, slug)
+    name = result.name
+    result.stage = "identificação"
     theme_name = detect_theme(html, themes)
     log(f"  Idioma={detected_lang}; nome={name}; tema={theme_name or 'customizado'}")
     if theme_name is None:
         result.custom = True
-        custom_diagnostic(origin, response, html, "nenhum tema suportado detectado", dry_run)
+        result.category = "personalizado"
+        result.message = custom_reason(html)
+        custom_diagnostic(origin, response, html, result.message, dry_run)
         return result
 
     theme = themes[theme_name]
+    result.theme = theme_name
     inspect_examples(theme_name)
     warning = "NSFW" if nsfw == "true" or (nsfw == "auto" and re.search(r"nsfw|hentai|porn|xxx|adult|18\+", html, re.I)) else "SAFE"
     relative = f"src/{lang_folder}/{slug}"
@@ -482,11 +591,11 @@ def process_url(url: str, lang: str, nsfw: str, dry_run: bool, themes: dict[str,
         log(f"  Seria criado {relative} com {theme.class_name}; build validado apenas fora de --dry-run")
         return result
 
-    command = [sys.executable, str(ROOT / "ext-bootstrap.py"), "-n", class_name(slug), "--source-name", name, "-l", detected_lang, "-u", origin, "-c", warning, "-m", theme_name]
+    result.stage = "criação"
+    command = [sys.executable, str(ROOT / "ext-bootstrap.py"), "-n", class_name(slug), "-l", detected_lang, "-u", origin, "-c", warning, "-m", theme_name]
     completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     if completed.returncode != 0:
-        result.error = completed.stdout + completed.stderr
-        return result
+        return result.fail("criação", completed.stdout + completed.stderr)
 
     (module_dir / "build.gradle.kts").write_text(gradle_text(name, theme_name, warning, detected_lang, origin), encoding="utf-8")
     class_file = module_dir / "src" / "eu" / "kanade" / "tachiyomi" / "extension" / lang_folder / slug / f"{class_name(slug)}.kt"
@@ -494,15 +603,33 @@ def process_url(url: str, lang: str, nsfw: str, dry_run: bool, themes: dict[str,
         generated.unlink()
     class_file.write_text(source_text(lang_folder, slug, theme), encoding="utf-8")
     create_icons(origin, html, module_dir / "res")
+    result.created = True
+    result.stage = "compilação"
 
-    if run_gradle(lang_folder, slug, dry_run=False):
+    if run_gradle(lang_folder, slug, dry_run=False, lint=lint, outcome=result):
         result.built = True
-        result.changed = register_module(relative, dry_run=False) or True
-    else:
-        result.error = "Build falhou; módulo novo removido"
-        if module_dir.exists():
-            shutil.rmtree(module_dir)
+        result.changed = True
+        if register:
+            register_module(relative, dry_run=False)
     return result
+
+
+def domain_slug(host: str) -> str:
+    labels = host.split(".")
+    split = 3 if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in {"com", "co", "net", "org"} else 2
+    return class_name(labels[max(0, len(labels) - split)]).lower()
+
+
+def unique_urls(urls):
+    seen = set()
+    for url in urls:
+        try:
+            key = normalize_url(url)[0]
+        except ValueError:
+            key = url
+        if key not in seen:
+            seen.add(key)
+            yield url
 
 
 def main() -> int:
@@ -511,26 +638,36 @@ def main() -> int:
     parser.add_argument("--lang", choices=("auto", "pt-BR", "en", "es", "ja"), default="auto")
     parser.add_argument("--nsfw", choices=("auto", "true", "false"), default="auto")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--lint", action="store_true", help="Executa lintRelease durante o build")
+    parser.add_argument("--defer-register", action="store_true", help="Deixa o registro a cargo do painel após a validação")
+    parser.add_argument("--name", default="", help="Nome de um novo módulo ao processar uma URL")
+    parser.add_argument("--slug", default="", help="Slug de um novo módulo ao processar uma URL")
     args = parser.parse_args()
     if not args.url:
         parser.error("--url é obrigatório")
 
     results = []
-    for url in (item.strip() for item in args.url.split(",")):
-        if not url:
-            continue
-        try:
-            results.append(process_url(url, args.lang, args.nsfw, args.dry_run, available_themes()))
-        except Exception as error:
-            log(f"  ERRO: {error}")
-            results.append(SiteResult(url, error=str(error)))
+    urls = [item.strip() for item in args.url.split(",") if item.strip()]
+    if len(urls) != 1 and (args.name or args.slug):
+        parser.error("nome e slug personalizados exigem uma única URL")
+    themes = available_themes()
+    for url in unique_urls(urls):
+        result = process_url(url, args.lang, args.nsfw, args.dry_run, themes, lint=args.lint,
+                             register=not args.defer_register, name=args.name, slug=args.slug)
+        if result.error:
+            log(f"  ERRO: {result.error}")
+        results.append(result)
 
     summary = {
         "changed": any(result.changed for result in results),
+        "changedModules": [result.module for result in results if result.changed and result.module],
         "built": [result.module for result in results if result.built and result.module],
         "custom": [result.url for result in results if result.custom],
         "errors": [{"url": result.url, "error": result.error} for result in results if result.error],
         "dryRun": args.dry_run,
+        "received": len(urls),
+        "pending": sum(bool(result.category) for result in results),
+        "outcomes": [asdict(result) for result in results],
     }
     print("AUTO_ADD_RESULT=" + json.dumps(summary, ensure_ascii=False), flush=True)
     return 1 if summary["errors"] else 0
