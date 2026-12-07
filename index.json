@@ -114,6 +114,27 @@
         ]
       },
       {
+        "name": "TMOHentai (unoriginal)",
+        "packageName": "eu.kanade.tachiyomi.extension.es.tmohentaiunoriginal",
+        "resources": {
+          "apkUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/apk/tachiyomi-es.tmohentaiunoriginal-v1.6.2.apk",
+          "iconUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/icon/eu.kanade.tachiyomi.extension.es.tmohentaiunoriginal.png",
+          "jarUrl": "https://github.com/code-by-alef/minhas-extensoes/raw/repo/jar/tachiyomi-es.tmohentaiunoriginal-v1.6.2.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106002",
+        "versionName": "1.6.2",
+        "contentWarning": "CONTENT_WARNING_NSFW",
+        "sources": [
+          {
+            "id": "6465093267346907024",
+            "name": "TMOHentai (unoriginal)",
+            "language": "es",
+            "homeUrl": "https://tmohentai.app"
+          }
+        ]
+      },
+      {
         "name": "ZonaTMO.org (unoriginal)",
         "packageName": "eu.kanade.tachiyomi.extension.es.zonatmoorgunoriginal",
         "resources": {
